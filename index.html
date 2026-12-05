@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keep Calm and Circulate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Stardos+Stencil:wght@700&display=swap" rel="stylesheet">
+<style>
+/* IDEA   one continuous 3D gallery: five rooms in a straight line (an enfilade). Scrolling walks the camera
+          from the lobby through every doorway; each wall text card steers it to the object it talks about.
+   COLOUR lobby plaster, storeroom dark, bookshop oak, gift shop white, template red. Poster red #cf2230 runs through.
+   TYPE   Cabin (Gill/Johnston-like, as on the poster) for posters, signs and titles; Newsreader for wall text;
+          Stardos Stencil for the 1939 crates. */
+:root{--red:#cf2230;--ink:#1c1a18;--paper:#fbf8f2;
+--noise:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:#0d0c0b}
+body{margin:0;background:#0d0c0b;color:var(--ink);font:17px/1.62 Newsreader,Georgia,serif;overflow-x:clip}
+h1,h2,h3,.cab{font-family:Cabin,"Gill Sans","Gill Sans MT",sans-serif}
+a{color:inherit}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+button{font:inherit;color:inherit}
+
+/* ---------- HUD ---------- */
+.hud{position:fixed;top:14px;left:max(2vw,14px);right:max(2vw,14px);z-index:40;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+.hud>*{pointer-events:auto}
+.mark{display:flex;align-items:center;gap:10px;font:700 14px/1 Cabin,sans-serif;color:#fff;text-decoration:none;background:rgba(14,12,11,.74);padding:9px 15px 9px 9px;border-radius:999px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.mark i{width:26px;height:26px;border-radius:50%;background:var(--red);display:grid;place-items:center}
+.mark i svg{width:16px;height:14px;fill:#fff;--cut:var(--red)}
+.plan{position:relative;background:rgba(14,12,11,.74);padding:9px 10px 8px;border-radius:12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff}
+.plan ol{display:flex;gap:6px;list-style:none;margin:0;padding:0}
+.plan a{display:block;width:60px;height:24px;border:1.5px solid rgba(255,255,255,.45);border-radius:2px;text-decoration:none;position:relative;transition:background .3s,border-color .3s}
+.plan a.on{border-color:#fff;background:rgba(207,34,48,.45)}
+.plan a:focus-visible,.mark:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.plan .lbl{display:block;font:600 11px/1 Cabin,sans-serif;margin-top:8px;opacity:.85;letter-spacing:.02em}
+.plan .dot{position:absolute;top:18px;left:0;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--red),0 0 14px 3px rgba(255,255,255,.5);pointer-events:none}
+@media(max-width:600px){.mark span{display:none}.mark{padding:9px}.plan a{width:40px}}
+
+/* ---------- stage ---------- */
+.tour{position:relative}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:#0d0c0b}
+.scene{position:absolute;width:0;height:0;transform-style:preserve-3d}
+.g{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+.pl{position:absolute;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.dark{position:absolute;inset:0;pointer-events:none;opacity:0}
+.vig{position:absolute;inset:0;pointer-events:none}
+.grain{position:absolute;inset:-60px;pointer-events:none;background-image:var(--noise);opacity:.07;animation:grain .9s steps(4) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-22px,14px)}50%{transform:translate(18px,-26px)}75%{transform:translate(-8px,30px)}100%{transform:translate(0,0)}}
+.curtain{position:absolute;inset:0;background:#0d0c0b;pointer-events:none;transition:opacity 1.6s ease .15s}
+.ready .curtain{opacity:0}
+
+/* surfaces: walls, floors, ceilings, jambs */
+.wall,.jamb{background-color:var(--wc)}
+.floor{background-color:var(--fc)}
+.ceil{background:var(--cc)}
+.jamb{filter:brightness(.82)}
+.trim{border:16px solid var(--trim,#fff);border-bottom:0;box-shadow:inset 0 0 0 2px rgba(0,0,0,.06),0 0 0 2px rgba(0,0,0,.08)}
+
+.rm-lobby{--wc:#ebe6dc;--fc:#c9ae87;--cc:#f6f3ee;--trim:#f8f6f1}
+.rm-lobby .wall{background-image:linear-gradient(rgba(255,255,255,.5),transparent 30%,transparent 84%,rgba(0,0,0,.1) 96%,#b8ab97 96%)}
+.rm-lobby .floor{background-image:linear-gradient(90deg,rgba(0,0,0,.25),transparent 16%,transparent 84%,rgba(0,0,0,.25)),repeating-linear-gradient(90deg,transparent 0 126px,rgba(90,60,30,.28) 126px 128px),repeating-linear-gradient(0deg,transparent 0 380px,rgba(90,60,30,.18) 380px 382px)}
+
+.rm-box{--wc:#2b2521;--fc:#26211d;--cc:#141110;--trim:#3b332c}
+.rm-box .wall{background-image:linear-gradient(rgba(0,0,0,.5),transparent 25%,transparent 78%,rgba(0,0,0,.55)),var(--noise),repeating-linear-gradient(0deg,transparent 0 58px,rgba(0,0,0,.2) 58px 60px)}
+.rm-box .floor{background-image:linear-gradient(90deg,rgba(0,0,0,.55),transparent 22%,transparent 78%,rgba(0,0,0,.55)),var(--noise),radial-gradient(40% 30% at 30% 40%,rgba(0,0,0,.22),transparent)}
+
+.rm-till{--wc:#e6d4b2;--fc:#76492a;--cc:#ecdec4;--trim:#5a3a22}
+.rm-till .wall{background-image:linear-gradient(rgba(80,45,15,.25),transparent 18%,transparent 82%,rgba(60,30,10,.35) 96%,#5a3a22 96%)}
+.rm-till .floor{background-image:linear-gradient(90deg,rgba(0,0,0,.45),transparent 20%,transparent 80%,rgba(0,0,0,.45)),repeating-linear-gradient(90deg,transparent 0 86px,rgba(30,15,5,.45) 86px 88px),repeating-linear-gradient(0deg,transparent 0 300px,rgba(30,15,5,.25) 300px 302px)}
+
+.rm-shop{--wc:#f6f5f2;--fc:#dddad4;--cc:#fbfbf9;--trim:#ffffff}
+.rm-shop .wall{background-image:linear-gradient(rgba(0,0,0,.05),transparent 15%,transparent 86%,rgba(0,0,0,.12) 97%,#cfcbc4 97%)}
+.rm-shop .floor{background-image:linear-gradient(90deg,rgba(0,0,0,.14),transparent 18%,transparent 82%,rgba(0,0,0,.14)),repeating-linear-gradient(90deg,transparent 0 98px,rgba(0,0,0,.09) 98px 100px),repeating-linear-gradient(0deg,transparent 0 98px,rgba(0,0,0,.09) 98px 100px)}
+
+.rm-template{--wc:#b81d28;--fc:#1b1a1c;--cc:#2b0a0e;--trim:#7d1019}
+.rm-template .wall{background-image:linear-gradient(rgba(0,0,0,.4),transparent 22%,transparent 80%,rgba(0,0,0,.5))}
+.rm-template .floor{background-image:linear-gradient(90deg,rgba(0,0,0,.5),rgba(200,30,45,.16) 35%,rgba(200,30,45,.16) 65%,rgba(0,0,0,.5)),var(--noise)}
+
+/* light */
+.glow{border-radius:50%;background:radial-gradient(closest-side,var(--lc,rgba(255,214,150,.5)),transparent)}
+.pool{border-radius:50%;background:radial-gradient(closest-side,var(--lc,rgba(255,226,180,.35)),transparent)}
+.wash{background:radial-gradient(closest-side,var(--lc,rgba(255,240,215,.55)),transparent)}
+
+/* posters */
+.pst{container-type:inline-size;aspect-ratio:2/3;width:100%;background:var(--pb,#cf2230);color:var(--pf,#fff);--cut:var(--pb,#cf2230);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;font-family:Cabin,"Gill Sans","Gill Sans MT",sans-serif;font-weight:700;text-align:center;line-height:1.02}
+.pst .ic{width:27cqw;height:auto;margin-bottom:6cqw;fill:currentColor}
+.pst .ic.flip{transform:rotate(180deg)}
+.pst .tx{display:flex;flex-direction:column;align-items:center}
+.pst .l{display:block;letter-spacing:.02em}
+.pst .s{display:block;font-weight:600;margin:1.2cqw 0}
+.pst .fine{display:block;font-size:3.6cqw;line-height:1.3;font-weight:400;margin-top:7cqw;padding:0 8cqw;opacity:.95}
+.hang>.pst{box-shadow:0 18px 30px -12px rgba(0,0,0,.55),0 2px 4px rgba(0,0,0,.25)}
+
+/* lobby */
+.vinyl{font:700 92px/0.95 Cabin,sans-serif;color:#2b2724;letter-spacing:-.02em;display:flex;flex-direction:column;justify-content:center;padding:0 30px}
+.vinyl small{font:italic 400 30px/1.3 Newsreader,serif;letter-spacing:0;margin-top:18px;color:#5b544b}
+.rod{background:#2b2622;border-radius:6px}
+.wire{background:#5a524a}
+.label{background:#fffdf8;color:#2b2724;padding:12px 14px;font:13px/1.35 Cabin,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.label b{display:block;font-size:16px;margin-bottom:2px}
+.skylight{background:linear-gradient(#fffef9,#f2f6fb);box-shadow:0 0 90px 30px rgba(255,255,255,.9);border:10px solid #dcd6cc}
+.benchwood{background:linear-gradient(90deg,#6e4b2d,#7b5534 50%,#6e4b2d)}
+
+/* room signs */
+.sign{display:flex;flex-direction:column;justify-content:center;padding:14px 22px;box-shadow:0 16px 30px -14px rgba(0,0,0,.6)}
+.sign b{font:600 15px/1 Cabin,sans-serif;letter-spacing:.24em;text-transform:uppercase;opacity:.75}
+.sign strong{font:700 50px/1 Cabin,sans-serif;margin:6px 0 4px;letter-spacing:-.01em}
+.sign span{font:italic 400 18px/1 Newsreader,serif;opacity:.85}
+.sign.s1{background:#c9ae7f repeating-linear-gradient(0deg,transparent 0 22px,rgba(80,50,20,.25) 22px 24px);color:#2a1a0c;font-family:"Stardos Stencil",Cabin}
+.sign.s1 strong,.sign.s1 b{font-family:"Stardos Stencil",Cabin,sans-serif}
+.sign.s2{background:#2f4a3a;color:#f3e7c9;border:6px solid #c7a46a}
+.sign.s3{background:#fff;color:#1c1a18;border-left:14px solid var(--red)}
+.sign.s4{background:var(--red);color:#fff;text-align:center;align-items:center}
+
+/* room 1 */
+.wood{background:repeating-linear-gradient(0deg,#8f6d45 0 36px,#5e4429 36px 39px),#8f6d45;box-shadow:inset 0 0 0 9px rgba(55,35,15,.6),inset 0 0 40px rgba(0,0,0,.35)}
+.wood.lt{filter:brightness(1.1)}
+.inner{background:#100c09}
+.bf.wood,.bk.wood{filter:brightness(.95)}
+.bl.wood,.br.wood{filter:brightness(.7)}
+.bt.wood{filter:brightness(1.2)}
+.stencil{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font:700 30px/1.05 "Stardos Stencil",Cabin,sans-serif;letter-spacing:.06em;color:rgba(22,12,5,.72)}
+.stencil small{font-size:.5em;letter-spacing:.16em;margin-top:4px}
+button.stencil{border:0;padding:0;cursor:pointer}
+button.stencil:focus-visible{outline:4px dashed #ffd98a;outline-offset:-10px}
+.cable{background:#3b322b}
+.bulb{border-radius:46% 46% 50% 50%;background:radial-gradient(circle at 50% 40%,#fffbe8,#ffd47c 60%,#d99a3c);box-shadow:0 0 30px 12px rgba(255,205,120,.65),0 0 90px 40px rgba(255,190,100,.25)}
+.cone{clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);background:linear-gradient(rgba(255,214,150,.26),rgba(255,214,150,.06) 80%,transparent)}
+.motes{overflow:hidden}
+.motes i{position:absolute;width:3px;height:3px;border-radius:50%;background:rgba(255,232,190,.9);animation:mote 11s linear infinite}
+@keyframes mote{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(30px,-220px);opacity:0}}
+.lifter{transform:translateY(135px);transition:transform 1.2s cubic-bezier(.25,1.2,.4,1)}
+.stage[data-fx~=lift] .lifter,.stage.liftman .lifter{transform:translateY(-80px)}
+.paste{background:#efe6d2}
+.paste .pst{filter:saturate(.85) contrast(.95)}
+.paste::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.12),transparent 40%,rgba(0,0,0,.12)),var(--noise);opacity:.6;pointer-events:none}
+.tape{position:absolute;width:56px;height:20px;background:rgba(232,220,186,.85);z-index:2}
+
+/* room 2 */
+.shelves{border:16px solid #4a2f1b;border-bottom-width:26px;border-top-width:30px;background-color:#3a2514;background-repeat:repeat-x;background-size:auto 100%;box-shadow:inset 0 0 50px rgba(0,0,0,.5)}
+.frame{background:#f6f1e6;padding:22px;border:16px solid #3d2716;box-shadow:0 20px 34px -12px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.15)}
+.ctr{background:linear-gradient(#8a5a33,#6c4423);box-shadow:inset 0 0 0 6px rgba(40,20,5,.25)}
+.ctr.bt{background:linear-gradient(90deg,#a87448,#b98557,#a87448)}
+.bl.ctr,.br.ctr{filter:brightness(.8)}
+.tl-body{background:#2e3035}
+.bt.tl-body{background:#3a3d43}
+button.tillface{border:0;padding:8px;background:#2e3035;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.tillface .scr{background:#9fe3b8;color:#163522;font:700 22px/1 Cabin,sans-serif;display:grid;place-items:center;height:34px;border-radius:2px;box-shadow:0 0 14px rgba(150,240,190,.6)}
+.tillface .keys{flex:1;background-image:radial-gradient(circle,#6d7077 34%,transparent 38%);background-size:20% 50%}
+.tillface:focus-visible{outline:4px dashed #ffe0a0;outline-offset:2px}
+.stk{background:repeating-linear-gradient(0deg,#cf2230 0 3px,#efe6d8 3px 4px)}
+.bt.stk{background:#cf2230}
+.stkwrap{transform:scaleY(.001);transition:transform .9s cubic-bezier(.3,1.3,.5,1)}
+.rcpt{background:#fffef8;color:#333;font:9.5px/1.3 Cabin,sans-serif;padding:6px;transform:translateY(40px);opacity:0;transition:transform .7s,opacity .4s;box-shadow:0 3px 6px rgba(0,0,0,.25)}
+.rcpt.on{transform:translateY(-36px);opacity:1}
+.shade{border-radius:50% 50% 6px 6px/100% 100% 6px 6px;background:radial-gradient(ellipse at 50% 100%,#4a3f35,#1d1916)}
+.rug{background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.25)),repeating-linear-gradient(45deg,#8e2a24 0 14px,#7a221d 14px 28px);border:18px solid #c8a467;outline:6px solid #6b1c17}
+
+/* room 3 */
+.board{background:#efece6}
+.bt.board{background:#ffffff}
+.items{display:flex;justify-content:space-around;align-items:flex-end;padding:0 10px}
+.it{position:relative;width:86px;transition:filter .5s,opacity .5s}
+.it svg{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 6px rgba(0,0,0,.18))}
+.it .tm{position:absolute;right:-4px;top:-2px;width:26px;height:26px;border-radius:50%;background:#1b1a19;color:#fff;font:700 13px/26px Cabin,sans-serif;text-align:center;transform:scale(0);transition:transform .4s cubic-bezier(.3,1.6,.5,1)}
+.stage[data-fx~=tm] .it .tm{transform:scale(1)}
+.it .gone{position:absolute;left:-6px;right:-6px;top:30%;background:#fff;color:var(--red);border:3px solid var(--red);font:700 11px/1.15 Cabin,sans-serif;text-align:center;padding:5px 2px;opacity:0;transform:rotate(-10deg) scale(1.4);transition:opacity .35s,transform .45s cubic-bezier(.3,1.5,.5,1)}
+.stage[data-fx~=tm] .it.x{filter:grayscale(1);opacity:.55}
+.stage[data-fx~=tm] .it.x .gone{opacity:1;transform:rotate(-10deg) scale(1)}
+.tube{background:linear-gradient(90deg,#fff,#eef8ff,#fff);box-shadow:0 0 50px 16px rgba(236,246,255,.85)}
+.plinth{background:#fbfbfa}
+.bl.plinth,.br.plinth{background:#e6e4df}
+.bt.plinth{background:#ffffff}
+.lbx{background:#f4f6fa;padding:14px;box-shadow:0 0 70px 14px rgba(120,160,255,.35),0 0 0 2px #c9ced8}
+.gifts{font:700 64px/1 Cabin,sans-serif;color:#1c1a18;letter-spacing:.3em;display:flex;align-items:center;justify-content:center}
+
+/* room 4 */
+.pgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:auto;gap:24px;align-content:center}
+.tl{position:relative;transition:opacity .5s,transform .75s cubic-bezier(.3,1.4,.5,1);transition-delay:calc(var(--i)*30ms)}
+.tl .pst{box-shadow:0 10px 18px -8px rgba(0,0,0,.6)}
+.stage:not(.r4on) .pgrid .tl{opacity:0;transform:translateY(-50px) rotate(-8deg)}
+.tl.you{outline:5px dashed #fff;outline-offset:9px}
+.tl.you::after{content:"Your poster";position:absolute;left:-20px;right:-20px;top:calc(100% + 16px);text-align:center;color:#fff;font:700 15px Cabin,sans-serif}
+.tl.drop .pst{animation:drop .8s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes drop{from{transform:translateY(-80px) rotate(-10deg);opacity:0}to{transform:none;opacity:1}}
+.adbox{background:#151517}
+.ad{background:#0f0f11;padding:16px;display:flex;align-items:center;justify-content:center}
+.ad .pst{box-shadow:0 0 60px 16px rgba(110,150,255,.45)}
+.leg{background:#4b4c50}
+.terrace{background-color:#9b4a33;background-size:120px 60px;box-shadow:inset 0 -40px 60px rgba(0,0,0,.35)}
+.terrace .cornice{position:absolute;left:0;right:0;top:0;height:64px;background:#e9e1d3;box-shadow:0 8px 14px rgba(0,0,0,.35)}
+.terrace .pil{position:absolute;top:64px;bottom:0;width:22px;background:#e9e1d3;box-shadow:0 0 12px rgba(0,0,0,.35)}
+.terrace .sill{position:absolute;height:12px;background:#ece5d8;box-shadow:0 6px 8px rgba(0,0,0,.35)}
+.terrace .door{position:absolute;width:110px;height:232px;bottom:0;background:#1f3a5c;border:10px solid #ece5d8;border-bottom:0;box-shadow:inset 0 0 0 6px #16304f}
+.terrace .door::after{content:"";position:absolute;right:14px;top:50%;width:10px;height:10px;border-radius:50%;background:#d8b45c}
+.terrace .door.d2{background:#2f5a3a;box-shadow:inset 0 0 0 6px #234a2d}
+.terrace .door.d3{background:#5a1f2a;box-shadow:inset 0 0 0 6px #4a1621}
+.win{position:absolute;width:150px;height:196px;border:0;padding:0;cursor:pointer;background:linear-gradient(135deg,#8ea7ba,#3d5266);box-shadow:inset 0 0 0 9px #efe9df;overflow:hidden;transition:background .5s,box-shadow .5s}
+.win::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:8px;background:#efe9df;transform:translateX(-50%);z-index:2}
+.win::after{content:"";position:absolute;left:0;right:0;top:50%;height:8px;background:#efe9df;z-index:2}
+.win .pst{position:absolute;left:21%;top:10%;width:58%;transform:translateY(130%);transition:transform .6s cubic-bezier(.3,1.3,.5,1);z-index:3;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.win.on{background:linear-gradient(135deg,#ffe7ae,#f0b964);box-shadow:inset 0 0 0 9px #efe9df,0 0 60px 10px rgba(255,200,110,.45)}
+.win.on .pst{transform:none}
+.win:focus-visible{outline:5px dashed #fff;outline-offset:4px}
+.pave{background:repeating-linear-gradient(90deg,#8f8b85 0 98px,#77736d 98px 100px),repeating-linear-gradient(0deg,transparent 0 98px,rgba(0,0,0,.25) 98px 100px);background-blend-mode:multiply}
+.lamp-post{background:linear-gradient(90deg,#1c1d20,#3a3c41,#1c1d20)}
+.lamp-head{background:#fff2cf;border-radius:6px 6px 40% 40%;box-shadow:0 0 40px 18px rgba(255,214,140,.7)}
+
+/* ---------- wall text cards ---------- */
+.steps{position:relative;z-index:5;margin-top:-100vh;margin-top:-100svh;pointer-events:none}
+.step{min-height:118vh;min-height:118svh;display:flex;align-items:center;padding:0 max(3vw,18px)}
+.step.first{min-height:100vh;min-height:100svh;align-items:flex-start;padding-top:max(13svh,86px)}
+.step.last{min-height:140svh}
+.card{pointer-events:auto;position:relative;width:min(468px,100%);padding:30px 32px 32px 36px;border-radius:3px;background:rgba(251,248,242,.97);color:var(--ink);box-shadow:0 40px 90px -36px rgba(0,0,0,.85),0 0 0 1px rgba(0,0,0,.05);opacity:.001;transform:translateY(26px);transition:opacity .7s,transform .9s cubic-bezier(.2,.8,.2,1)}
+.card.in{opacity:1;transform:none}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--red)}
+.step[data-room=box] .card{background:rgba(20,17,14,.94);color:#efe7dc;box-shadow:0 40px 90px -36px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.06)}
+.card p{margin:0 0 .95em}
+.card p:last-child,.card>:last-child{margin-bottom:0}
+.kicker{font:700 12.5px/1 Cabin,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--red);margin:0 0 16px}
+.card h1{font:700 clamp(46px,5.2vw,68px)/.94 Cabin,sans-serif;letter-spacing:-.025em;margin:0 0 16px}
+.card .sub{font:italic 400 22px/1.3 Newsreader,serif;margin:0 0 22px}
+.card .by{font:14.5px/1.55 Cabin,sans-serif;margin:0 0 20px;padding-top:16px;border-top:1px solid rgba(0,0,0,.12)}
+.hint{display:flex;align-items:center;gap:10px;font:600 14px/1.35 Cabin,sans-serif;opacity:.8}
+.hint .mouse{flex:none;width:18px;height:28px;border:2px solid currentColor;border-radius:10px;position:relative}
+.hint .mouse::after{content:"";position:absolute;left:50%;top:5px;width:3px;height:6px;margin-left:-1.5px;border-radius:2px;background:currentColor;animation:wheel 1.6s ease-in-out infinite}
+@keyframes wheel{0%{transform:translateY(0);opacity:1}70%{transform:translateY(8px);opacity:0}100%{opacity:0}}
+.rh{display:flex;align-items:flex-end;gap:16px;margin:0 0 20px;padding-bottom:18px;border-bottom:1px solid rgba(128,118,108,.3)}
+.rn{font:700 108px/.74 Cabin,sans-serif;color:var(--red);letter-spacing:-.04em}
+.rl{display:block;font:700 12.5px/1 Cabin,sans-serif;letter-spacing:.2em;text-transform:uppercase;opacity:.7;margin-bottom:6px}
+.card h2{font:700 clamp(30px,3vw,40px)/1 Cabin,sans-serif;letter-spacing:-.015em;margin:0}
+.when{display:block;font:italic 400 18px/1.2 Newsreader,serif;margin-top:6px;opacity:.85}
+.card h3{font:700 18.5px/1.3 Cabin,sans-serif;margin:0 0 12px}
+.card h3 i{font-style:italic}
+.ftag{display:block;font:700 12.5px/1 Cabin,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--red);margin-bottom:9px}
+.cr{display:block;margin-top:16px;padding-top:11px;border-top:1px solid rgba(128,118,108,.3);font:13px/1.45 Cabin,sans-serif;opacity:.72}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.btn{font:700 15px/1 Cabin,sans-serif;min-height:46px;padding:0 20px;border-radius:999px;border:0;background:var(--red);color:#fff;cursor:pointer;box-shadow:0 10px 22px -10px rgba(207,34,48,.8);transition:transform .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.note{font:600 14px Cabin,sans-serif}
+.gen label{display:block;font:600 14px Cabin,sans-serif;margin:12px 0 5px}
+.gen input[type=text],.gen select{width:100%;font:16px Cabin,sans-serif;padding:9px 12px;min-height:44px;border:1.5px solid #1c1a18;border-radius:3px;background:#fff;color:#1c1a18}
+.sw{display:flex;gap:9px;flex-wrap:wrap;border:0;padding:0;margin:10px 0 0;position:relative}
+.sw legend{font:600 14px Cabin,sans-serif;padding:0;margin-bottom:5px}
+.sw input{position:absolute;opacity:0}
+.sw label{width:38px;height:38px;border-radius:50%;margin:0;cursor:pointer;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+.sw input:checked+label{outline:3px solid #1c1a18;outline-offset:2px}
+.sw input:focus-visible+label{outline:3px dashed var(--red);outline-offset:3px}
+.gpv{display:none}
+@media(max-width:899px){
+ .step{align-items:flex-end;padding-bottom:3svh;min-height:125svh}
+ .step.first{align-items:flex-end;padding-top:0}
+ .card{width:100%;max-width:620px;margin:0 auto;padding:22px 22px 24px 26px;font-size:16px}
+ .card h1{font-size:44px}
+ .rn{font-size:84px}
+ .gen .gpv{display:block;width:92px;margin:14px auto 2px}
+}
+
+/* ---------- exit + sources ---------- */
+.exit{position:relative;overflow:hidden;background:#151311;color:#efe9df;padding:clamp(90px,13vw,180px) max(5vw,18px)}
+.exit .wallbg{position:absolute;inset:-12%;display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:14px;opacity:.12;transform:rotate(-7deg);pointer-events:none}
+.exit .in{position:relative;max-width:780px;margin:0 auto}
+.exit .kicker{color:#ff6b75}
+.exit h2{font:700 clamp(44px,6.4vw,84px)/.95 Cabin,sans-serif;letter-spacing:-.025em;margin:0 0 30px}
+.exit p{font-size:clamp(19px,1.75vw,23px);line-height:1.62;margin:0}
+.again{display:inline-flex;align-items:center;gap:8px;margin-top:34px;font:700 15px Cabin,sans-serif;color:#fff;text-decoration:none;border-bottom:2px solid var(--red);padding-bottom:3px}
+.refs{background:var(--paper);color:var(--ink);padding:clamp(48px,6vw,84px) max(5vw,18px);font-size:15.5px}
+.refs .in{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px}
+.refs h2{font:700 28px/1.1 Cabin,sans-serif;margin:0 0 18px}
+.refs p{padding-left:1.6em;text-indent:-1.6em;margin:0 0 .8em;overflow-wrap:anywhere}
+footer{background:var(--paper);color:#6a645c;border-top:1px solid #e0dbd2;padding:22px max(5vw,18px);font:14px Cabin,sans-serif}
+@media(max-width:800px){.refs .in{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.grain,.motes i,.hint .mouse::after{animation:none}.card{transition:none}.lifter,.stkwrap,.rcpt,.tl,.win,.win .pst,.it,.it .tm,.it .gone{transition:none!important}.tl.drop .pst{animation:none}.curtain{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="crown" viewBox="0 0 100 84"><path d="M14 62C10 44 20 30 34 30C40 30 45 33 50 37C55 33 60 30 66 30C80 30 90 44 86 62Z"/><rect x="12" y="61" width="76" height="14" rx="2"/><circle cx="50" cy="23" r="6.5"/><rect x="47.5" y="3" width="5" height="16"/><rect x="42" y="7.5" width="16" height="5"/><circle cx="13" cy="45" r="4.5"/><circle cx="87" cy="45" r="4.5"/><path d="M50 37V61M32 33C28 42 28 52 30 61M68 33C72 42 72 52 70 61" fill="none" stroke-width="2.6" style="stroke:var(--cut,#cf2230)"/><g style="fill:var(--cut,#cf2230)"><rect x="21" y="65.5" width="9" height="5" rx="1"/><circle cx="50" cy="68" r="3.4"/><rect x="70" y="65.5" width="9" height="5" rx="1"/></g></symbol>
+<symbol id="badge" viewBox="0 0 100 84"><path d="M50 4L60.3 19.1L78.3 15.7L74.9 33.7L90 44L74.9 54.3L78.3 72.3L60.3 68.9L50 84L39.7 68.9L21.7 72.3L25.1 54.3L10 44L25.1 33.7L21.7 15.7L39.7 19.1Z"/><circle cx="50" cy="44" r="16" style="fill:var(--cut,#1f4e9c)"/><circle cx="50" cy="44" r="10"/></symbol>
+</defs></svg>
+
+<header class="hud">
+<a class="mark" href="#lobby"><i><svg viewBox="0 0 100 84" aria-hidden="true"><use href="#crown"/></svg></i><span>Keep Calm and Circulate</span></a>
+<nav class="plan" aria-label="Floor plan">
+<ol>
+<li><a href="#lobby" data-r="0" aria-label="Lobby"></a></li>
+<li><a href="#box" data-r="1" aria-label="Room 1. The Box"></a></li>
+<li><a href="#till" data-r="2" aria-label="Room 2. The Till"></a></li>
+<li><a href="#shop" data-r="3" aria-label="Room 3. The Shop"></a></li>
+<li><a href="#template" data-r="4" aria-label="Room 4. The Template"></a></li>
+</ol>
+<span class="lbl" id="where" aria-live="polite">Lobby</span>
+<span class="dot" id="dot" aria-hidden="true"></span>
+</nav>
+</header>
+
+<main class="tour" id="top">
+<div class="stage" id="stage" role="img" aria-label="A 3D gallery: five rooms in a line, walked through as you scroll.">
+<div class="scene" id="scene"></div>
+<div class="dark" id="dark"></div>
+<div class="vig" id="vig"></div>
+<div class="grain"></div>
+<div class="curtain"></div>
+</div>
+
+<div class="steps" id="steps">
+
+<!-- LOBBY -->
+<div class="step first" id="lobby" data-cam="title" data-room="lobby"><div class="card">
+<p class="kicker">A virtual exhibition in four rooms</p>
+<h1>Keep Calm and Circulate</h1>
+<p class="sub">How a Poster Nobody Saw in 1939 Became the Wallpaper of the 2008 Recession</p>
+<p class="by">Evan Soy<br>AHIS 100: Introduction to Visual Culture<br>Prof. Samantha Burton | TA: Andrew Ruys de Perez<br>December 4, 2026</p>
+<p class="hint"><span class="mouse" aria-hidden="true"></span>Scroll to walk through the rooms. Some things in them can be clicked.</p>
+</div></div>
+<div class="step" data-cam="banner" data-room="lobby"><div class="card">
+<p class="kicker">Introduction</p>
+<p>Most posters are made to be seen. This one was printed by the millions and then kept in storage. For about sixty years almost nobody saw it. Britain’s Ministry of Information designed Keep Calm and Carry On in the summer of 1939 for use once German bombs started falling on British soil. Roughly 2.45 million copies were printed in the last days before the war (Irving 2014). The bombing didn’t come that autumn, the poster was held back, and in April 1940 the stock was pulped during a paper shortage. Today, it’s probably the best known piece of British wartime design, but that fame has very little to do with the war.</p>
+</div></div>
+<div class="step" data-cam="threshold" data-room="lobby"><div class="card">
+<p>This exhibition argues that Keep Calm and Carry On only became public through its copies, and that each round of copying gathered a different group of people around it. It started with a bookseller and his customers and ended with anyone with a cause, joke, or even a vague idea. Walter Benjamin argued that “that which withers in the age of mechanical reproduction is the aura of the work of art” (Benjamin 1968, sec II). I think this poster runs the opposite way. The one framed original in a Northumberland bookshop has an aura only because of the millions of reproductions that came after it. The rooms follow the poster’s life in order, and each one gets more crowded and less official than the last.</p>
+</div></div>
+
+<!-- ROOM 1 -->
+<div class="step" id="box" data-cam="r1" data-room="box" data-fr=".3"><div class="card">
+<div class="rh"><span class="rn">1</span><div><span class="rl">Room 1</span><h2>The Box</h2><span class="when">1939 to 2000</span></div></div>
+<p>The Home Secretary, Samuel Hoare, approved three designs for the Ministry’s first home front campaign on August 4, 1939. Keep Calm, drawn by Ernest Wall-Cousins, is white lettering on red under a crown borrowed from abandoned plans for a royal message. A.P. Waterfield, who planned the Ministry, worried it might “annoy people that we should seem to doubt the steadiness of their nerves” (Irving 2014). The other two posters went up in September and were attacked in the press and in Parliament, while Keep Calm waited for an emergency that never came.</p>
+<p class="hint">It’s dark in here. Move your pointer to look around.</p>
+</div></div>
+<div class="step" data-cam="crates" data-room="box" data-fr=".38"><div class="card">
+<p>Benjamin separates “cult value” from “exhibition value”, and says of the earliest images that “what mattered was their existence, not their being on view” (Benjamin 1968, sec V). Keep Calm spent sixty years in a strange version of that first category. It existed in enormous numbers and nobody was supposed to look at it yet.</p>
+<p class="hint">Click the open crate to lift a poster out.</p>
+</div></div>
+<div class="step" data-cam="fig1" data-room="box" data-fx="lift" data-fr=".62"><div class="card">
+<h3><span class="ftag">Figure 1.</span> Ministry of Information, <i>Keep Calm and Carry On</i>, 1939</h3>
+<p>The poster gives an order without saying who’s giving it or why. There’s no person in it and no mention of the war. There’s only a crown over five lines of white capital letters, with “AND” set smaller than the rest. Owen Hatherley calls it “bare modernist typography with the consoling iconography of the crown” (Hatherley 2009, 2). Because nothing in it is remotely tied to 1939, the layout could later be lifted out and refilled with almost any words.</p>
+<span class="cr">Recreation for this exhibition after a scan of an original copy, Wikimedia Commons (public domain).</span>
+</div></div>
+<div class="step" data-cam="fig2" data-room="box" data-fx="lift" data-fr=".62"><div class="card">
+<h3><span class="ftag">Figure 2.</span> Ministry of Information, <i>Your Courage, Your Cheerfulness, Your Resolution Will Bring Us Victory</i> and <i>Freedom Is in Peril</i>, 1939</h3>
+<p>These are the two posters people actually saw in 1939. The press dismissed the campaign as “Waste and Paste” (Irving 2014). The first one splits the country into “your” courage and “us”, the people who collect the victory, so it was quickly resented by the masses. Next to them, Keep Calm looks almost modest.</p>
+<span class="cr">Recreations after modern reproductions shown by Forces News, October 4, 2017.</span>
+</div></div>
+
+<!-- ROOM 2 -->
+<div class="step" id="till" data-cam="r2" data-room="till"><div class="card">
+<div class="rh"><span class="rn">2</span><div><span class="rl">Room 2</span><h2>The Till</h2><span class="when">2000 to 2007</span></div></div>
+<p>In 2000 Stuart and Mary Manley of Barter Books, a secondhand bookshop in Alnwick, found a copy at the bottom of a box of books they bought at auction. Resonating with its message, they framed it and hung it by the till. Customers kept asking to buy it; in fact, in 2001 they had 500 copies printed for sale (Bustillos 2011). Early buyers reportedly included doctors’ surgeries, hospitals, schools, and army bases. In 2005, a Christmas gift feature in the Guardian pushed sales to 9,000 in a single month (Lewis 2017).</p>
+<div class="row"><button type="button" class="btn" id="ring">Ring the till</button><span class="note" id="tillnote" aria-live="polite">2000: one framed original</span></div>
+</div></div>
+<div class="step" data-cam="shop2" data-room="till"><div class="card">
+<p>So the first real exhibition of this poster was put on by a bookseller. Benjamin writes that reproduction lets a copy “meet the beholder or listener in his own particular situation,” and that “it reactivates the object reproduced” (Benjamin 1968, sec II). That fits a shop better than a ministry. The Manleys never explained what the poster meant. They hung it where people pay and buyers decided for themselves what it was for.</p>
+</div></div>
+<div class="step" data-cam="fig3" data-room="till"><div class="card">
+<h3><span class="ftag">Figure 3.</span> The framed <i>Keep Calm and Carry On</i> poster at Barter Books, Alnwick</h3>
+<p>The original hangs in the same building where its reproductions are sold, and the shop tells them all as one story. Benjamin’s aura comes back here in an odd way. An unseen 1939 poster wouldn’t mean much to anyone; in this case, the value of this copy comes from all the ones sold around it decades later.</p>
+<span class="cr">Illustration for this exhibition after Barter Books, “Barter Books: Gift Shop,” accessed October 28, 2026.</span>
+</div></div>
+
+<!-- ROOM 3 -->
+<div class="step" id="shop" data-cam="r3" data-room="shop"><div class="card">
+<div class="rh"><span class="rn">3</span><div><span class="rl">Room 3</span><h2>The Shop</h2><span class="when">2008 to 2011</span></div></div>
+<p>Hatherley claims that the poster, first sold in London by the Victoria &amp; Albert Museum, “only gradually became the middlebrow staple it is now when the recession, euphemistically the ‘credit crunch’, hit” (Hatherley 2009, 3). By the snowy London winter of 2008, it was on mugs, tote bags, T-shirts and office walls, including the office of Hazel Blears, then a cabinet minister (Hatherley 2009, 5).</p>
+</div></div>
+<div class="step" data-cam="mug" data-room="shop"><div class="card">
+<p>His argument is that most buyers were most likely born in the 70s or 80s, so the memory it calls up “is in no way based on lived experience” (Hatherley 2009, 2). He also catches the irony that “the way to display one’s commitment to the new austerity was to buy more consumer goods” (Hatherley 2009, 3). I mostly agree, but I’m not convinced it was only nostalgia. A Keep Calm mug on an office desk in 2009 was also a small joke between coworkers who had just watched the economy fall apart, and that’s a type of community, even if it’s a thin one.</p>
+</div></div>
+<div class="step" data-cam="tm" data-room="shop" data-fx="tm"><div class="card">
+<p>It also turned out to be easy to sell and hard to own. In 2011 Mark Coop, who had sold Keep Calm products online since 2007, registered the phrase as a European trademark and began having competitors’ listings pulled from eBay (Bustillos 2011). The Manleys, who themselves never stopped anyone from copying it, contested the trademark on principle (Lewis 2017).</p>
+<p class="hint">The shelves show the 2011 trademark: stamped goods, and rival listings pulled.</p>
+</div></div>
+<div class="step" data-cam="fig4" data-room="shop"><div class="card">
+<h3><span class="ftag">Figure 4.</span> Barter Books, <i>Keep Calm and Carry On</i> gift range</h3>
+<p>These are the objects that actually made the poster famous. They work so well because the exact layout can survive on a tea towel almost unchanged. Benjamin observes that “the work of art reproduced becomes the work of art designed for reproducibility” (Benjamin 1968, sec IV). Wall-Cousins wasn’t designing for gift shops but I can’t think of another wartime poster that survives being shrunk onto a coffee mug this well.</p>
+<span class="cr">Illustration for this exhibition after Barter Books gift shop listings, accessed October 28, 2026.</span>
+</div></div>
+<div class="step" data-cam="fig5" data-room="shop"><div class="card">
+<h3><span class="ftag">Figure 5.</span> Police posters for the Policing Pledge, April 2009</h3>
+<p>Hatherley describes these as “based ostentatiously on ‘Keep Calm.’” They keep the centered layout and sans serif lettering, swap the crown for a police badge, and carry slogans like “You Have the Right Not to Remain Silent,” with the real message about the Policing Pledge in tiny print underneath (Hatherley 2009, 6). After a decade of the public copying the government’s design, the state was copying it back. Hatherley critiques this move as “the use of irony to say appalling things unchallenged” (Hatherley 2009, 6). It may seem harsh for what were essentially customer service posters, but they went up the same month the police kettled the G20 protests in London.</p>
+<span class="cr">Recreation for this exhibition from Hatherley’s description (2009, 6): slogan, badge and blue ground as he reports them; the small print is paraphrased.</span>
+</div></div>
+
+<!-- ROOM 4 -->
+<div class="step" id="template" data-cam="r4" data-room="template"><div class="card">
+<div class="rh"><span class="rn">4</span><div><span class="rl">Room 4</span><h2>The Template</h2><span class="when">2009 to present</span></div></div>
+<p>In April 2009 a site called the Keep Calm-o-matic began letting anyone type their own words into the layout and post the result to a public gallery (Know Your Meme, n.d.). From then on, the poster worked more like a template than an actual poster. By that summer the New York Times Magazine was cataloguing riffs like “Keep Calm and Have a Cupcake” (Walker 2009). Others flipped it entirely, such as “Now Panic and Freak Out” with the crown upside down. Every remix only works if you know the original, so each one assumes a shared reference.</p>
+<span class="cr">The walls are a sample of documented riffs, recreated from their wording; colours and icons are the curator’s choice.</span>
+</div></div>
+<div class="step" data-cam="lash" data-room="template"><div class="card">
+<p>The format could also be turned on whoever borrowed it last. After the G20 kettle on April 1, 2009, and the death of a passer-by, Ian Tomlinson, an anonymous internet user photoshopped a bus-stop billboard to read “Lash Out and Cover Up,” which Hatherley calls “an act of détournement” (Hatherley 2009, 7).</p>
+</div></div>
+<div class="step" data-cam="you" data-room="template"><div class="card">
+<h3><span class="ftag">Figure 6.</span> Keep Calm-o-matic, online poster generator and gallery, launched 2009</h3>
+<form class="gen" id="gen" autocomplete="off">
+<label for="g1">Top line</label><input type="text" id="g1" maxlength="34" value="Keep calm">
+<label for="g2">Bottom line</label><input type="text" id="g2" maxlength="40" value="and cite your sources">
+<fieldset class="sw" id="gc"><legend>Colour</legend></fieldset>
+<label for="gi">Icon</label>
+<select id="gi"><option value="crown">Crown</option><option value="flip">Upside-down crown</option><option value="badge">Police badge</option><option value="none">No icon</option></select>
+<div class="gpv" id="gpv" aria-hidden="true"></div>
+<div class="row"><button type="submit" class="btn">Hang it on the wall</button><button type="button" class="btn ghost" id="gclr">Take mine down</button></div>
+</form>
+<p style="margin-top:20px">The generator turns the poster into a fill-in-the-blank. Sure, the crown and the red change, but the stack of centered capitals stays. That’s what makes a version recognizable. This is also where the proposal’s question gets hardest. Many of these posters connect nobody. They’re made once, by one person, and barely seen; it’s a lot like the 1939 stock sitting in its boxes.</p>
+<span class="cr">A working stand-in for the Keep Calm-o-matic, built for this exhibition. Posters you hang stay in this browser only.</span>
+</div></div>
+<div class="step last" data-cam="terrace" data-room="template"><div class="card">
+<h3><span class="ftag">Figure 7.</span> Save Lewisham Hospital campaign, <i>Don’t Keep Calm: Get Angry and Save Lewisham A&amp;E</i>, 2012</h3>
+<p>I think this is the remix that connected the most people. The campaign formed in fall 2012 against a plan to downgrade the emergency department at Lewisham Hospital in south-east London to help cover a neighboring trust’s debts. Its poster reverses the 1939 instruction, and supporters were asked to download it and display it prominently (Worthington 2012). Each window with one in it was a household publicly picking a side. In July 2013 the High Court would go on to rule the downgrade unlawful (ITV News 2013).</p>
+<div class="row"><button type="button" class="btn" id="allwin">Put one in every window</button><span class="note" id="wincount" aria-live="polite">0 of 6 windows</span></div>
+<span class="cr">Recreation of the wording for this exhibition, with colours chosen by the curator; the original poster is held by the Wellcome Collection, London, Ephemera.</span>
+</div></div>
+
+</div>
+</main>
+
+<section class="exit" id="exit">
+<div class="wallbg" id="wallbg" aria-hidden="true"></div>
+<div class="in">
+<p class="kicker">Exit</p>
+<h2>Leaving the Exhibition</h2>
+<p>Looking back through the rooms, the poster gains its audience from its copies. Each version pulled in the people who understood it, one group at a time. Lewisham shows the format can still do what the Ministry intended in 1939: hold people together in crisis. As the poster grew into a template, the people now have the authority to pick their cause. I’m less sure about the rest. A mug bought on impulse in 2009 doesn’t connect its owner to much. Admittedly, Keep Calm objects are probably closer to that than to Lewisham. Whether that counts as a community, or just a lot of people owning the same thing, is a question I don’t think this exhibition fully settles.</p>
+<a class="again" href="#lobby">Walk through again</a>
+</div>
+</section>
+
+<section class="refs" id="sources"><div class="in">
+<div>
+<h2>Figures</h2>
+<p>Figure 1. Ministry of Information, Keep Calm and Carry On, 1939. Lithograph. Scan of an original copy, Wikimedia Commons (public domain).</p>
+<p>Figure 2. Ministry of Information, Your Courage, Your Cheerfulness, Your Resolution Will Bring Us Victory and Freedom Is in Peril, 1939. Modern reproductions. Forces News, “Keep Calm and Carry On: A Phrase You Don’t Know As Well As You Think,” October 4, 2017.</p>
+<p>Figure 3. A framed Keep Calm and Carry On poster on display at Barter Books, Alnwick. Barter Books, “Barter Books: Gift Shop,” accessed October 28, 2026.</p>
+<p>Figure 4. Barter Books, Keep Calm and Carry On gift shop listings. Barter Books, accessed October 28, 2026.</p>
+<p>Figure 5. Police posters for the Policing Pledge, April 2009. Described in Hatherley 2009, 6.</p>
+<p>Figure 6. Keep Calm-o-matic, keepcalm-o-matic.co.uk, launched April 2009 (Know Your Meme, n.d.).</p>
+<p>Figure 7. Save Lewisham Hospital campaign, Don’t Keep Calm: Get Angry and Save Lewisham A&amp;E, 2012. Poster. Wellcome Collection, London, Ephemera.</p>
+<p>All posters, rooms and objects on this page are recreations and illustrations made for this exhibition after the sources above.</p>
+</div>
+<div>
+<h2>Works Cited</h2>
+<p>Benjamin, Walter. 1968. “The Work of Art in the Age of Mechanical Reproduction.” In Illuminations, edited by Hannah Arendt, translated by Harry Zohn, 217-51. New York: Schocken Books.</p>
+<p>Bustillos, Maria. 2011. “The Vicious Trademark Battle Over ‘Keep Calm and Carry On.’” The Awl, October 5, 2011. https://www.theawl.com/?p=57510.</p>
+<p>Hatherley, Owen. 2009. “Lash Out and Cover Up: Austerity Nostalgia and Ironic Authoritarianism in Recession Britain.” Radical Philosophy 157 (September/October): 2-7.</p>
+<p>Irving, Henry. 2014. “Keep Calm and Carry On: The Compromise Behind the Slogan.” History of Government (blog), GOV.UK, June 27, 2014. https://history.blog.gov.uk/2014/06/27/keep-calm-and-carry-on-the-compromise-behind-the-slogan/.</p>
+<p>ITV News. 2013. “Lewisham Hospital Cuts Quashed.” July 31, 2013. https://www.itv.com/news/story/2013-07-31/lewisham-hospital-health-secretary-jeremy-hunt-court-ruling.</p>
+<p>Know Your Meme. n.d. “Keep Calm and Carry On.” Accessed December 4, 2026. https://knowyourmeme.com/memes/keep-calm-and-carry-on.</p>
+<p>Lewis, Bex. 2017. “Keep Calm and Carry On: A Slogan for an Age of Crisis.” The Conversation, October 26, 2017. https://theconversation.com/keep-calm-and-carry-on-a-slogan-for-an-age-of-crisis-85646.</p>
+<p>Walker, Rob. 2009. “Remixed Messages.” New York Times Magazine, July 5, 2009.</p>
+<p>Worthington, Andy. 2012. “Save Lewisham Hospital: Photos of the Protest and Sham Consultation on December 4, 2012.” Andy Worthington (blog), December 5, 2012. https://www.andyworthington.co.uk/2012/12/05/save-lewisham-hospital-photos-of-the-protest-and-sham-consultation-on-december-4-2012/.</p>
+</div>
+</div></section>
+
+<footer>Keep Calm and Circulate. Exhibition text, recreations and illustrations by Evan Soy for AHIS 100, University of Southern California, Fall 2026.</footer>
+
+<script>
+(()=>{
+const RED='#cf2230',R2D=180/Math.PI;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fgFor=bg=>bg==='#ffffff'?RED:bg==='#f2c230'?'#1d1d1f':'#fff';
+let seed=23;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function poster(p){
+  const bg=p.bg||RED,fg=p.fg||fgFor(bg),icon=p.icon||'crown';
+  const ls=p.t.split('|').filter(Boolean).map(l=>{const sm=l[0]==='~',s=sm?l.slice(1):l,fs=sm?8.5:Math.min(17,106/Math.max(s.length,3));return `<span class="${sm?'s':'l'}" style="font-size:${fs.toFixed(2)}cqw">${esc(s)}</span>`;}).join('');
+  const ic=icon==='none'?'':`<svg class="ic${icon==='flip'?' flip':''}" viewBox="0 0 100 84" aria-hidden="true"><use href="#${icon==='badge'?'badge':'crown'}"/></svg>`;
+  return `<div class="pst" role="img" aria-label="${esc(p.t.replace(/~/g,'').split('|').join(' '))}" style="--pb:${bg};--pf:${fg}">${ic}<div class="tx">${ls}</div>${p.fine?`<span class="fine">${esc(p.fine)}</span>`:''}</div>`;
+}
+function mp(x,y,w,h,col){
+  const fg=fgFor(col),cw=w*.3,ch=cw*.84;let g=`<g transform="translate(${x} ${y})" style="--cut:${col}"><rect width="${w}" height="${h}" fill="${col}"/><use href="#crown" x="${(w-cw)/2}" y="${h*.1}" width="${cw}" height="${ch}" fill="${fg}"/>`;
+  let yy=h*.42;[.46,.52,.2,.6,.3].forEach((k,i)=>{const bh=i===2?h*.035:h*.07;g+=`<rect x="${(w-w*k)/2}" y="${yy}" width="${w*k}" height="${bh}" fill="${fg}"/>`;yy+=bh+h*.045;});
+  return g+'</g>';
+}
+const draw={
+  mug:c=>`<path d="M74 48C95 48 95 88 74 88" fill="none" stroke="#e4ded2" stroke-width="10"/><rect x="12" y="32" width="64" height="74" rx="6" fill="#f6f3ec" stroke="#dcd5c7"/>${mp(28,44,32,48,c)}`,
+  tote:c=>`<path d="M33 34C33 8 67 8 67 34" fill="none" stroke="#c9b48f" stroke-width="4"/><path d="M16 32H84L90 108H10Z" fill="#e8d8b9"/>${mp(34,48,32,48,c)}`,
+  towel:c=>`<rect x="10" y="4" width="80" height="4" rx="2" fill="#9b9b9b"/><rect x="18" y="8" width="64" height="100" fill="#fbfaf6" stroke="#e4e0d8"/><rect x="18" y="13" width="64" height="3" fill="${RED}"/><rect x="18" y="100" width="64" height="3" fill="${RED}"/>${mp(31,26,38,57,c)}`,
+  book:c=>`<rect x="20" y="14" width="60" height="94" rx="3" fill="#2a2a2c"/>${mp(24,16,54,82,c)}`,
+  tee:c=>`<path d="M30 20L14 30L22 48L30 44V108H70V44L78 48L86 30L70 20C64 28 36 28 30 20Z" fill="#2c3a52"/>${mp(39,46,22,33,c)}`,
+  cushion:c=>`<rect x="8" y="38" width="84" height="70" rx="16" fill="#efe6d6" stroke="#ddd2bf"/>${mp(36,44,28,42,c)}`
+};
+
+/* ---------- 3D helpers ---------- */
+const stage=$('#stage'),scene=$('#scene');
+const tf=o=>`translate3d(${o.x||0}px,${o.y||0}px,${o.z||0}px)${o.ry?` rotateY(${o.ry}deg)`:''}${o.rx?` rotateX(${o.rx}deg)`:''}${o.rz?` rotateZ(${o.rz}deg)`:''}`;
+function plane(par,o){
+  const e=document.createElement(o.tag||'div');e.className='pl '+(o.cls||'');
+  /* soft light planes are drawn at quarter size and scaled up: same look, a sixteenth of the GPU memory */
+  const lo=o.lo||(/\b(glow|pool|wash)\b/.test(o.cls||'')?4:1),w=o.w/lo,h=o.h/lo;
+  e.style.width=w+'px';e.style.height=h+'px';e.style.left=(-w/2)+'px';e.style.top=(-h/2)+'px';
+  if(!o.free)e.style.transform=tf(o)+(lo>1?` scale(${lo})`:'');
+  if(o.style)e.style.cssText+=';'+o.style;
+  if(o.attrs)for(const k in o.attrs)e.setAttribute(k,o.attrs[k]);
+  if(o.html)e.innerHTML=o.html;
+  par.appendChild(e);return e;
+}
+function group(par,o={}){const e=document.createElement('div');e.className='g '+(o.cls||'');e.style.transform=tf(o);if(o.id)e.id=o.id;par.appendChild(e);return e;}
+function box(par,o){
+  const g=group(par,o),{w,h,d}=o,F=o.faces||{},sk=o.skip||'',c=o.cls||'';
+  if(!sk.includes('f'))plane(g,{w,h,z:d/2,cls:'bf '+c+' '+(o.fcls||''),html:F.f,tag:o.ftag,attrs:o.fattrs});
+  if(!sk.includes('b'))plane(g,{w,h,z:-d/2,ry:180,cls:'bk '+c});
+  if(!sk.includes('l'))plane(g,{w:d,h,x:-w/2,ry:-90,cls:'bl '+c+' '+(o.lcls||''),html:F.l,tag:o.ltag,attrs:o.lattrs});
+  if(!sk.includes('r'))plane(g,{w:d,h,x:w/2,ry:90,cls:'br '+c});
+  if(!sk.includes('t'))plane(g,{w,h:d,y:-h/2,rx:90,cls:'bt '+c+' '+(o.tcls||'')});
+  return g;
+}
+
+/* ---------- textures ---------- */
+function shade(hex,k){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=k<0?0:255,a=Math.abs(k);r=Math.round(r+(t-r)*a);g=Math.round(g+(t-g)*a);b=Math.round(b+(t-b)*a);return `rgb(${r},${g},${b})`;}
+function booksTex(){
+  const c=document.createElement('canvas');c.width=1400;c.height=600;const x=c.getContext('2d');
+  const cols=['#7d2f24','#2d4766','#5f6433','#33584a','#8f7448','#523a58','#b4a383','#1f2b38','#9b5a2a','#a3402f','#3e5c76','#d8cfae','#6b2f3f','#2f2f2f'];
+  x.fillStyle='#3a2514';x.fillRect(0,0,1400,600);
+  const rows=5,rh=120;
+  for(let r=0;r<rows;r++){
+    const y0=r*rh,base=y0+rh-14;
+    const sg=x.createLinearGradient(0,y0,0,base);sg.addColorStop(0,'#160c05');sg.addColorStop(1,'#2e1c0e');x.fillStyle=sg;x.fillRect(0,y0,1400,rh-14);
+    let px=4;
+    while(px<1396){
+      const w=9+rnd()*19,h=(rh-26)*(.6+rnd()*.38),col=cols[Math.floor(rnd()*cols.length)];
+      if(rnd()<.05){px+=w*1.6;continue;}
+      const g=x.createLinearGradient(px,0,px+w,0);g.addColorStop(0,shade(col,-.35));g.addColorStop(.3,shade(col,.14));g.addColorStop(1,shade(col,-.42));
+      x.fillStyle=g;x.fillRect(px,base-h,w,h);
+      if(rnd()<.65){x.fillStyle='rgba(232,200,120,.6)';x.fillRect(px+1,base-h+7,w-2,2);x.fillRect(px+1,base-h*.22,w-2,2);}
+      if(rnd()<.3){x.fillStyle='rgba(255,255,255,.28)';x.fillRect(px+2,base-h*.62,w-4,h*.18);}
+      px+=w+(rnd()<.2?1.5:0);
+    }
+    const gb=x.createLinearGradient(0,base,0,base+14);gb.addColorStop(0,'#a57347');gb.addColorStop(1,'#5a3a20');x.fillStyle=gb;x.fillRect(0,base,1400,14);
+    x.fillStyle='rgba(0,0,0,.45)';x.fillRect(0,y0,1400,5);
+  }
+  return c.toDataURL('image/jpeg',.86);
+}
+function brickTex(){
+  const c=document.createElement('canvas');c.width=240;c.height=120;const x=c.getContext('2d');
+  x.fillStyle='#cbbfae';x.fillRect(0,0,240,120);
+  for(let r=0;r<6;r++)for(let k=-1;k<5;k++){const bx=k*60+(r%2?30:0),by=r*20,v=Math.floor(rnd()*34);x.fillStyle=`rgb(${126+v},${56+v/2|0},${40+v/3|0})`;x.fillRect(bx+2,by+2,56,16);}
+  return c.toDataURL();
+}
+
+/* ---------- the building ---------- */
+const FL=260,CE=-520,HW=650,RH=FL-CE,MY=(FL+CE)/2,DW=300,DH=440,DT=FL-DH,WT=40;
+const ROOMS=[
+ {id:'lobby',name:'Lobby',z0:700,z1:-1200},
+ {id:'box',name:'Room 1. The Box',z0:-1240,z1:-3040},
+ {id:'till',name:'Room 2. The Till',z0:-3080,z1:-4880},
+ {id:'shop',name:'Room 3. The Shop',z0:-4920,z1:-6720},
+ {id:'template',name:'Room 4. The Template',z0:-6760,z1:-8760,closed:true}
+];
+function doorWall(g,z,face){
+  const sw=HW-DW/2,ry=face<0?180:0;
+  plane(g,{w:sw,h:RH,x:-(HW+DW/2)/2,y:MY,z,ry,cls:'wall'});
+  plane(g,{w:sw,h:RH,x:(HW+DW/2)/2,y:MY,z,ry,cls:'wall'});
+  plane(g,{w:DW,h:DT-CE,x:0,y:(CE+DT)/2,z,ry,cls:'wall'});
+}
+ROOMS.forEach((r,i)=>{
+  const g=group(scene,{cls:'rm rm-'+r.id});r.g=g;
+  const D=r.z0-r.z1,n=Math.max(1,Math.round(D/450)),seg=D/n;
+  for(let k=0;k<n;k++){
+    const zc=r.z0-seg*(k+.5);
+    plane(g,{w:HW*2,h:seg+2,y:FL,z:zc,rx:90,cls:'floor'});
+    plane(g,{w:HW*2,h:seg+2,y:CE,z:zc,rx:-90,cls:'ceil'});
+    plane(g,{w:seg+2,h:RH,x:-HW,y:MY,z:zc,ry:90,cls:'wall'});
+    plane(g,{w:seg+2,h:RH,x:HW,y:MY,z:zc,ry:-90,cls:'wall'});
+  }
+  if(i>0)doorWall(g,r.z0,-1);
+  if(!r.closed){
+    doorWall(g,r.z1,1);
+    plane(g,{w:WT,h:DH,x:-DW/2,y:FL-DH/2,z:r.z1-WT/2,ry:90,cls:'jamb'});
+    plane(g,{w:WT,h:DH,x:DW/2,y:FL-DH/2,z:r.z1-WT/2,ry:-90,cls:'jamb'});
+    plane(g,{w:DW,h:WT,x:0,y:DT,z:r.z1-WT/2,rx:-90,cls:'jamb'});
+    plane(g,{w:DW,h:WT+2,x:0,y:FL,z:r.z1-WT/2,rx:90,cls:'floor'});
+    plane(g,{w:DW+32,h:DH+16,x:0,y:FL-(DH+16)/2,z:r.z1+1,cls:'trim'});
+  }
+});
+const [LOB,R1,R2,R3,R4]=ROOMS.map(r=>r.g);
+const sign=(g,cls,a,b,c,z)=>{
+  plane(g,{w:3,h:150,x:-500,y:-445,z,cls:'wire'});plane(g,{w:3,h:150,x:-260,y:-445,z,cls:'wire'});
+  plane(g,{w:330,h:150,x:-380,y:-300,z,cls:'sign '+cls,html:`<b>${a}</b><strong>${b}</strong><span>${c}</span>`});
+};
+
+/* lobby */
+plane(LOB,{w:760,h:1000,y:CE+2,z:-250,rx:-90,cls:'skylight'});
+plane(LOB,{w:1100,h:1300,y:FL-1,z:-300,rx:90,cls:'pool',style:'--lc:rgba(255,252,240,.32)'});
+plane(LOB,{w:900,h:700,x:0,y:-300,z:-1199,cls:'wash',style:'--lc:rgba(255,250,235,.7)'});
+plane(LOB,{w:3,h:28,x:-78,y:-508,z:-1150,cls:'wire'});plane(LOB,{w:3,h:28,x:78,y:-508,z:-1150,cls:'wire'});
+plane(LOB,{w:232,h:12,y:-495,z:-1149,cls:'rod'});
+plane(LOB,{w:200,h:300,y:-342,z:-1150,cls:'hang',html:poster({t:'KEEP|CALM|~AND|CIRCULATE'})});
+plane(LOB,{w:1100,h:330,x:647,y:-190,z:-560,ry:-90,cls:'vinyl',html:'Keep Calm and Circulate<small>A virtual exhibition in four rooms</small>'});
+plane(LOB,{w:160,h:84,x:262,y:-10,z:-1198,cls:'label',html:'<b>Room 1. The Box</b>1939 to 2000'});
+box(LOB,{x:-330,y:196,z:-420,w:420,h:20,d:120,cls:'benchwood'});
+box(LOB,{x:-500,y:233,z:-420,w:34,h:54,d:110,cls:'benchwood'});box(LOB,{x:-160,y:233,z:-420,w:34,h:54,d:110,cls:'benchwood'});
+plane(LOB,{w:700,h:300,x:-330,y:FL-1,z:-420,rx:90,cls:'pool',style:'--lc:rgba(0,0,0,.22)'});
+
+/* room 1: the box */
+sign(R1,'s1','Room 1','The Box','1939 to 2000',-1420);
+const BX=210,BZ=-2450;
+plane(R1,{w:3,h:270,x:BX,y:-385,z:BZ+30,cls:'cable'});
+plane(R1,{w:30,h:40,x:BX,y:-232,z:BZ+30,cls:'bulb'});
+plane(R1,{w:520,h:520,x:BX,y:-232,z:BZ+28,cls:'glow',style:'--lc:rgba(255,200,120,.42)'});
+const cone=plane(R1,{w:720,h:480,x:BX,y:18,z:BZ+26,cls:'cone motes'});
+for(let i=0;i<26;i++){const m=document.createElement('i');m.style.left=(30+rnd()*40)+'%';m.style.top=(25+rnd()*75)+'%';m.style.animationDelay=(-rnd()*11)+'s';m.style.animationDuration=(8+rnd()*6)+'s';cone.appendChild(m);}
+plane(R1,{w:900,h:760,x:BX,y:FL-1,z:BZ,rx:90,cls:'pool',style:'--lc:rgba(255,196,120,.32)'});
+plane(R1,{w:900,h:700,x:HW-2,y:-60,z:BZ,ry:-90,cls:'wash',style:'--lc:rgba(255,190,110,.18)'});
+plane(R1,{w:900,h:700,x:0,y:-60,z:-3038,cls:'wash',style:'--lc:rgba(255,190,110,.16)'});
+const crate=(x,y,z,w,h,d,txt,o={})=>box(R1,Object.assign({x,y,z,w,h,d,cls:'wood',fcls:'stencil',faces:{f:txt}},o));
+crate(450,190,-2560,200,140,190,'M.O.I.<small>1939</small>');
+crate(440,60,-2570,170,120,160,'HOME<small>PUBLICITY</small>');
+crate(300,195,-2830,240,130,200,'RESERVE<small>STOCK</small>');
+crate(310,75,-2820,200,110,170,'M.O.I.');
+crate(-440,185,-2860,220,150,200,'M.O.I.<small>LONDON</small>');
+crate(-450,50,-2870,180,120,170,'1939');
+/* the open crate with figure 1 */
+const hero=group(R1,{x:BX,y:FL-75,z:BZ});
+plane(hero,{w:230,h:150,z:-85,cls:'wood',style:'filter:brightness(.6)'});
+plane(hero,{w:170,h:150,x:-115,ry:-90,cls:'wood',style:'filter:brightness(.62)'});
+plane(hero,{w:170,h:150,x:115,ry:90,cls:'wood',style:'filter:brightness(.62)'});
+plane(hero,{w:170,h:150,x:-113,ry:90,cls:'inner'});plane(hero,{w:170,h:150,x:113,ry:-90,cls:'inner'});plane(hero,{w:230,h:150,z:-83,cls:'inner'});
+const lg=group(R1,{x:BX,y:0,z:BZ});
+plane(lg,{w:180,h:270,free:true,cls:'lifter hang',html:poster({t:'KEEP|CALM|~AND|CARRY|ON'})});
+plane(hero,{w:230,h:150,z:85,tag:'button',cls:'wood stencil',attrs:{type:'button',id:'liftbtn','aria-label':'Lift the poster out of its crate'},html:'2,450,000<small>KEEP CALM AND CARRY ON</small>'});
+plane(R1,{w:240,h:16,x:BX+20,y:FL-8,z:BZ+150,rx:90,cls:'wood',style:'transform:translate3d(230px,252px,-2290px) rotateX(90deg) rotateZ(14deg)'});
+/* figure 2, pasted on the left wall */
+plane(R1,{w:720,h:640,x:-HW+2,y:-110,z:-2205,ry:90,cls:'wash',style:'--lc:rgba(255,220,170,.28)'});
+const f2=[['YOUR COURAGE|YOUR CHEERFULNESS|YOUR RESOLUTION|WILL BRING|US VICTORY',-2085,-1.5],['FREEDOM|IS IN|PERIL|DEFEND IT|WITH ALL|YOUR MIGHT',-2325,1.2]];
+f2.forEach(([t,z,rz])=>plane(R1,{w:190,h:285,x:-HW+4,y:-120,z,ry:90,rz,cls:'paste hang',html:poster({t})+'<span class="tape" style="left:67px;top:-10px;transform:rotate(-4deg)"></span><span class="tape" style="left:60px;bottom:-9px;transform:rotate(5deg)"></span>'}));
+
+/* room 2: the till */
+sign(R2,'s2','Room 2','The Till','2000 to 2007',-3260);
+const BOOKS=booksTex();
+plane(R2,{w:1560,h:600,x:-HW+30,y:-40,z:-3980,ry:90,cls:'shelves',style:`background-image:url(${BOOKS})`});
+plane(R2,{w:1560,h:600,x:HW-30,y:-40,z:-3980,ry:-90,cls:'shelves',style:`background-image:url(${BOOKS});background-position:-600px 0`});
+plane(R2,{w:600,h:640,x:-330,y:-120,z:-4879,cls:'wash',style:'--lc:rgba(255,236,200,.75)'});
+plane(R2,{w:250,h:350,x:-330,y:-120,z:-4876,cls:'frame',html:poster({t:'KEEP|CALM|~AND|CARRY|ON'})});
+plane(R2,{w:600,h:1000,y:FL-1,z:-3950,rx:90,cls:'rug'});
+[-3620,-4320].forEach(z=>{plane(R2,{w:3,h:150,y:-445,z,cls:'cable'});plane(R2,{w:110,h:52,y:-350,z,cls:'shade'});plane(R2,{w:620,h:620,y:-300,z:z-2,cls:'glow',style:'--lc:rgba(255,214,150,.38)'});plane(R2,{w:900,h:900,y:FL-1,z,rx:90,cls:'pool',style:'--lc:rgba(255,214,150,.3)'});});
+box(R2,{x:440,y:195,z:-4060,w:160,h:130,d:620,cls:'ctr'});
+box(R2,{x:425,y:90,z:-3850,w:110,h:80,d:100,cls:'tl-body',ltag:'button',lattrs:{type:'button',id:'tillbtn','aria-label':'Ring the till'},faces:{l:'<span class="scr" id="tillsc">1</span><span class="keys"></span>'},lcls:'tillface'});
+const stk=group(group(R2,{x:445,y:130,z:-4140}),{cls:'stkwrap',id:'stack'});
+box(stk,{y:-50,w:120,h:100,d:170,cls:'stk',skip:'b'});stk.style.transform='scaleY(.001)';
+const rg=group(R2,{x:368,y:60,z:-3850,ry:-90});
+const rcpt=plane(rg,{w:74,h:96,free:true,cls:'rcpt',attrs:{id:'rcpt','aria-hidden':'true'}});
+
+/* room 3: the shop */
+sign(R3,'s3','Room 3','The Shop','2008 to 2011',-5100);
+[-260,260].forEach(x=>{plane(R3,{w:36,h:1500,x,y:CE+3,z:-5820,rx:-90,cls:'tube'});});
+plane(R3,{w:1200,h:1700,y:FL-1,z:-5820,rx:90,cls:'pool',style:'--lc:rgba(255,255,255,.5)'});
+const ORDER=['mug','tote','towel','book','tee','cushion','mug','towel','tote','book','mug'],COL3=[RED,RED,'#1f4e9c',RED,'#e46a9b',RED,RED,'#1f7a4d',RED,'#1d1d1f',RED];
+let itn=0;
+const itemsRow=r=>{let h='';for(let k=0;k<11;k++){const t=ORDER[(k+r*3)%11],c=COL3[(k+r)%11],x=itn%3===1;h+=`<div class="it${x?' x':''}"><svg viewBox="0 0 100 110" aria-hidden="true">${draw[t](c)}</svg><span class="tm">TM</span><span class="gone">Listing removed</span></div>`;itn++;}return h;};
+[-1,1].forEach(side=>{
+  [130,-50,-230].forEach((by,r)=>{
+    box(R3,{x:side*(HW-35),y:by+6,z:-5850,w:70,h:12,d:1300,cls:'board'});
+    plane(R3,{w:1300,h:130,x:side*(HW-30),y:by-65,z:-5850,ry:side<0?90:-90,cls:'items',html:itemsRow(r+(side>0?1:0))});
+  });
+});
+box(R3,{x:-300,y:160,z:-5600,w:170,h:200,d:170,cls:'plinth'});
+plane(R3,{w:190,h:209,x:-300,y:-45,z:-5600,html:`<svg viewBox="0 0 100 110" role="img" aria-label="A Keep Calm mug" style="width:100%;height:100%;filter:drop-shadow(0 14px 14px rgba(0,0,0,.25))">${draw.mug(RED)}</svg>`});
+plane(R3,{w:420,h:300,x:-300,y:FL-1,z:-5600,rx:90,cls:'pool',style:'--lc:rgba(0,0,0,.18)'});
+plane(R3,{w:480,h:110,x:-400,y:-300,z:-6718,cls:'gifts',html:'GIFTS'});
+plane(R3,{w:700,h:760,x:330,y:-130,z:-6719,cls:'wash',style:'--lc:rgba(120,160,255,.28)'});
+box(R3,{x:330,y:-130,z:-6705,w:236,h:336,d:24,cls:'lbx',fcls:'lbx',faces:{f:poster({t:'YOU HAVE|THE RIGHT|NOT TO|REMAIN|SILENT',bg:'#1f4e9c',icon:'badge',fine:'The Policing Pledge: tell us if we let you down.'})}});
+
+/* room 4: the template */
+sign(R4,'s4','Room 4','The Template','2009 to present',-6940);
+const RIFFS=[['KEEP|CALM|~AND|CARRY|ON',RED],['KEEP|CALM|~AND|DRINK|TEA','#e46a9b'],['NOW|PANIC|~AND|FREAK|OUT','#1d1d1f','flip'],['KEEP|CALM|~AND|HAVE A|CUPCAKE','#e46a9b'],['GET|EXCITED|~AND|MAKE|THINGS','#f2c230','none'],['KEEP|CALM|~AND|CALL A|NURSE','#1f4e9c'],['KEEP SPENDING|~AND|CARRY ON|SHOPPING','#1f7a4d'],['KEEP|CALM|~AND|DON’T|SNEEZE','#1f4e9c'],['DON’T|PANIC|~AND|FAKE A|BRITISH|ACCENT',RED],['KEEP|CALM|~AND|SWITCH TO|LINUX','#1d1d1f'],['KEEP|CALM|~AND|STUDY|ON','#1f7a4d'],['KEEP|CALM|~AND|CALL|BATMAN','#1d1d1f'],['NOW|PANIC|~AND|FREAK|OUT','#f2c230','flip'],['KEEP|CALM|~AND|CARRY|ON','#1f4e9c'],['KEEP|CALM|~AND|PUT THE|KETTLE ON',RED],['KEEP|CALM|~AND|LOVE|LONDON','#1f4e9c'],['KEEP|CALM|~AND|HAVE A|CUPCAKE',RED]];
+const GW=1600,GC=12,GG=24,CW=(GW-(GC-1)*GG)/GC,GH=Math.ceil(CW*1.5)*3+GG*2+10,GZ=-7650,GY=-120;
+const YOUR=1,YOUC=1;
+const gridHTML=(off,you)=>{let h='';for(let i=0;i<36;i++){const r=Math.floor(i/GC),c=i%GC;if(you&&r===YOUR&&c===YOUC){h+=`<div class="tl you" style="--i:${c}" id="you"></div>`;continue;}const t=RIFFS[(i*5+off)%RIFFS.length];h+=`<div class="tl" style="--i:${c+r}">${poster({t:t[0],bg:t[1],icon:t[2]})}</div>`;}return h;};
+plane(R4,{w:GW,h:GH,x:-HW+3,y:GY,z:GZ,ry:90,cls:'pgrid',attrs:{id:'lwall'},html:gridHTML(0,true)});
+plane(R4,{w:GW,h:GH,x:HW-3,y:GY,z:GZ,ry:-90,cls:'pgrid',html:gridHTML(7,false)});
+const YOUZ=GZ+GW/2-(YOUC*(CW+GG)+CW/2),YOUY=GY-GH/2+5+(YOUR*(Math.ceil(CW*1.5)+GG)+CW*.75);
+plane(R4,{w:520,h:520,x:-HW+2,y:YOUY,z:YOUZ,ry:90,cls:'wash',style:'--lc:rgba(255,235,220,.35)'});
+/* bus stop billboard */
+box(R4,{x:430,y:-20,z:-7600,w:26,h:380,d:250,cls:'adbox',lcls:'ad',faces:{l:`<div style="width:190px">${poster({t:'LASH OUT|~AND|COVER UP',bg:'#1f4e9c',icon:'badge'})}</div>`}});
+plane(R4,{w:10,h:90,x:430,y:215,z:-7520,cls:'leg'});plane(R4,{w:10,h:90,x:430,y:215,z:-7680,cls:'leg'});
+plane(R4,{w:600,h:600,x:300,y:FL-1,z:-7600,rx:90,cls:'pool',style:'--lc:rgba(120,160,255,.25)'});
+/* the terrace */
+const BRICK=brickTex();
+const ter=plane(R4,{w:HW*2,h:RH,x:0,y:MY,z:R4.dataset?-8760:-8760,cls:'terrace',style:`background-image:url(${BRICK})`});
+let th='<div class="cornice"></div>';
+[0,1,2].forEach(k=>{const hx=k*433;if(k)th+=`<span class="pil" style="left:${hx-11}px"></span>`;
+  th+=`<button class="win" type="button" aria-pressed="false" style="left:${hx+70}px;top:120px" aria-label="Upstairs window, house ${k+1}"></button><span class="sill" style="left:${hx+60}px;width:170px;top:318px"></span>`;
+  th+=`<button class="win" type="button" aria-pressed="false" style="left:${hx+70}px;top:400px" aria-label="Downstairs window, house ${k+1}"></button><span class="sill" style="left:${hx+60}px;width:170px;top:598px"></span>`;
+  th+=`<span class="door d${k+1}" style="left:${hx+270}px"></span>`;});
+ter.innerHTML=th;
+ter.querySelectorAll('.win').forEach(w=>w.innerHTML=poster({t:"DON’T|KEEP CALM|GET ANGRY|~AND|SAVE LEWISHAM|A&E",bg:'#ffffff'}));
+plane(R4,{w:HW*2,h:220,y:FL-1,z:-8650,rx:90,cls:'pave'});
+plane(R4,{w:14,h:600,x:560,y:-40,z:-8600,cls:'lamp-post'});plane(R4,{w:46,h:30,x:560,y:-350,z:-8600,cls:'lamp-head'});
+plane(R4,{w:1000,h:900,x:380,y:-260,z:-8757,cls:'wash',style:'--lc:rgba(255,206,130,.3)'});
+[-400,0,400].forEach(x=>plane(R4,{w:520,h:900,x,y:FL-1,z:-7600,rx:90,cls:'pool',style:'--lc:rgba(255,120,120,.12)'}));
+
+/* exit wall */
+const wb=$('#wallbg');let wbh='';for(let i=0;i<160;i++){const t=RIFFS[(i*7)%RIFFS.length];wbh+=poster({t:t[0],bg:t[1],icon:t[2]});}wb.innerHTML=wbh;
+
+/* ---------- camera ---------- */
+const CAM={
+ title:{p:[0,-20,560],l:[0,-80,-1200]},
+ banner:{p:[0,-215,-600],l:[0,-342,-1150]},
+ threshold:{p:[0,-10,-880],l:[0,-10,-2400]},
+ r1:{p:[-40,-30,-1560],l:[170,-20,-2500],via:[[0,-20,-1220]]},
+ crates:{p:[50,-60,-2000],l:[270,40,-2600]},
+ fig1:{p:[BX,-80,-2165],l:[BX,-80,BZ]},
+ fig2:{p:[-200,-110,-1980],l:[-HW,-120,-2205]},
+ r2:{p:[-80,-40,-3420],l:[420,60,-3950],via:[[0,-20,-3060]]},
+ shop2:{p:[0,-40,-3290],l:[0,-80,-4880]},
+ fig3:{p:[-250,-120,-4590],l:[-330,-120,-4880]},
+ r3:{p:[0,-40,-5180],l:[0,-60,-6720],via:[[0,-20,-4900]]},
+ mug:{p:[-150,-60,-5330],l:[-300,-60,-5600]},
+ tm:{p:[-120,-90,-5700],l:[-HW,-110,-5880]},
+ fig4:{p:[120,-90,-5800],l:[HW,-110,-5960]},
+ fig5:{p:[300,-130,-6370],l:[330,-130,-6693]},
+ r4:{p:[0,-60,-6980],l:[0,-120,-8760],via:[[0,-20,-6740]]},
+ lash:{p:[60,-40,-7420],l:[417,-20,-7600]},
+ you:{p:[-280,-110,-6990],l:[-HW,YOUY,YOUZ]},
+ terrace:{p:[0,-150,-7660],l:[0,-200,-8760]}
+};
+const pose=k=>{const c=CAM[k],[x,y,z]=c.p,[lx,ly,lz]=c.l,dx=lx-x,dy=ly-y,dz=lz-z;return {x,y,z,yaw:Math.atan2(dx,-dz)*R2D,pitch:Math.atan2(-dy,Math.hypot(dx,dz))*R2D};};
+const KEYS=['x','y','z','yaw','pitch'];
+function along(a,b,via,s){
+  const pts=[a,...(via||[]).map(v=>({x:v[0],y:v[1],z:v[2],yaw:0,pitch:0})),b];
+  if(pts.length===2){const o={};KEYS.forEach(k=>o[k]=a[k]+(b[k]-a[k])*s);return o;}
+  const L=[];let tot=0;for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i],l=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)+Math.abs(q.yaw-p.yaw)*6+1;L.push(l);tot+=l;}
+  let d=s*tot,i=0;while(i<L.length-1&&d>L[i]){d-=L[i];i++;}
+  const u=Math.min(1,d/L[i]),p=pts[i],q=pts[i+1],o={};KEYS.forEach(k=>o[k]=p[k]+(q[k]-p[k])*u);return o;
+}
+const steps=[...document.querySelectorAll('.step')];
+const P0=steps.map(s=>pose(s.dataset.cam));
+let centers=[],ends=[],W=0,H=0,P=700,ax=.5,ay=.5,wide=true;
+function measure(){
+  W=stage.clientWidth;H=stage.clientHeight;wide=W>=900;
+  P=wide?Math.round(H*.8):Math.round(Math.max(W*.66,H*.5));
+  ax=wide?(Math.min(520,W*.4)+(W-Math.min(520,W*.4))/2)/W:.5;ay=wide?.5:.33;
+  stage.style.perspective=P+'px';stage.style.perspectiveOrigin=`${ax*100}% ${ay*100}%`;
+  scene.style.left=ax*100+'%';scene.style.top=ay*100+'%';
+  $('#vig').style.background=`radial-gradient(ellipse 80% 75% at ${ax*100}% ${ay*100}%,transparent 50%,rgba(0,0,0,.55))`;
+  const sy=scrollY;centers=[];ends=[];steps.forEach(s=>{const c=s.querySelector('.card').getBoundingClientRect(),m=c.top+sy+c.height/2,ex=Math.max(0,(c.height-innerHeight*.6)/2);centers.push(m-ex);ends.push(m+ex);});
+}
+const smooth=(a,b,t)=>{t=Math.min(1,Math.max(0,(t-a)/(b-a)));return t*t*(3-2*t);};
+function target(){
+  const vc=scrollY+innerHeight*(wide?.5:.62);let i=-1;
+  for(let k=0;k<centers.length;k++)if(centers[k]<=vc)i=k;
+  if(i<0)return {pose:P0[0],idx:0};
+  if(i>=centers.length-1||vc<=ends[i])return {pose:P0[i],idx:i};
+  const t=(vc-ends[i])/(centers[i+1]-ends[i]),s=smooth(.14,.86,t);
+  return {pose:along(P0[i],P0[i+1],CAM[steps[i+1].dataset.cam].via,s),idx:t<.5?i:i+1};
+}
+const cur=Object.assign({},P0[0]);let intro=reduce?0:1,t0=performance.now(),last=t0;
+const ptr={x:0,y:0,sx:0,sy:0,px:null,py:null,moved:0};
+stage.addEventListener('pointermove',e=>{const r=stage.getBoundingClientRect();ptr.px=e.clientX-r.left;ptr.py=e.clientY-r.top;ptr.x=(ptr.px/r.width-ax)*2;ptr.y=(ptr.py/r.height-ay)*2;ptr.moved=performance.now();});
+document.addEventListener('pointermove',e=>{if(e.target.closest&&e.target.closest('.stage'))return;const r=stage.getBoundingClientRect();if(e.clientY>r.bottom)return;ptr.px=e.clientX-r.left;ptr.py=e.clientY-r.top;ptr.x=(ptr.px/r.width-ax)*2;ptr.y=(ptr.py/r.height-ay)*2;ptr.moved=performance.now();});
+const dark=$('#dark'),dot=$('#dot'),where=$('#where'),planLinks=[...document.querySelectorAll('.plan a')];
+let lastIdx=-1,lastRoom=-1;const fine=matchMedia('(pointer:fine)').matches;
+const roomOf=z=>z>-1220?0:z>-3060?1:z>-4900?2:z>-6740?3:4;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const tg=target(),k=reduce?1:1-Math.exp(-dt*6.5);
+  KEYS.forEach(key=>cur[key]+=(tg.pose[key]-cur[key])*k);
+  if(intro>0)intro=Math.max(0,1-(now-t0)/2600);
+  const ie=intro*intro*(3-2*intro);
+  if(fine&&!reduce){ptr.sx+=(ptr.x-ptr.sx)*.06;ptr.sy+=(ptr.y-ptr.sy)*.06;}
+  const yaw=cur.yaw+ptr.sx*2.6,pitch=cur.pitch-ptr.sy*1.6,z=cur.z+ie*520,y=cur.y-ie*40;
+  scene.style.transform=`translateZ(${P}px) rotateX(${pitch.toFixed(3)}deg) rotateY(${yaw.toFixed(3)}deg) translate3d(${(-cur.x).toFixed(2)}px,${(-y).toFixed(2)}px,${(-z).toFixed(2)}px)`;
+  /* the flashlight in room 1 */
+  const f1=Math.min(1,Math.max(0,(-1200-cur.z)/260))*Math.min(1,Math.max(0,(cur.z+3060)/200));
+  dark.style.opacity=(f1*.93).toFixed(3);
+  if(f1>0){const st=steps[tg.idx],fr=parseFloat(st.dataset.fr||'.32'),rad=fr*Math.min(W,H)*(wide?1.15:1.3);
+    const usePtr=fine&&ptr.px!==null&&fr<.5;const fx=usePtr?ptr.px:ax*W,fy=usePtr?ptr.py:ay*H;
+    dark.style.background=`radial-gradient(circle ${rad.toFixed(0)}px at ${fx.toFixed(0)}px ${fy.toFixed(0)}px,rgba(6,5,4,0),rgba(6,5,4,.5) 60%,rgba(6,5,4,.97))`;}
+  /* state */
+  if(tg.idx!==lastIdx){lastIdx=tg.idx;const st=steps[lastIdx];stage.dataset.fx=st.dataset.fx||'';}
+  const ri=roomOf(cur.z);
+  if(ri===4)stage.classList.add('r4on');
+  if(ri!==lastRoom){lastRoom=ri;ROOMS.forEach((r,j)=>r.g.style.display=(j>=ri&&j<=ri+1)?'':'none');planLinks.forEach((a,j)=>a.classList.toggle('on',j===ri));where.textContent=ROOMS[ri].name;stage.setAttribute('aria-label',`3D gallery view: ${ROOMS[ri].name}.`);}
+  const rr=ROOMS[ri],frac=Math.min(1,Math.max(0,(rr.z0-cur.z)/(rr.z0-rr.z1))),a=planLinks[ri];
+  dot.style.left=(a.offsetLeft+a.offsetWidth*frac)+'px';dot.style.top=(a.offsetTop+a.offsetHeight/2)+'px';
+  requestAnimationFrame(frame);
+}
+measure();
+new ResizeObserver(measure).observe(document.body);
+addEventListener('resize',measure);
+if(document.fonts)document.fonts.ready.then(measure);
+requestAnimationFrame(()=>{document.documentElement.classList.add('ready');requestAnimationFrame(frame);});
+
+/* card reveal */
+const cio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in');}),{rootMargin:'0px 0px -12% 0px'});
+document.querySelectorAll('.card').forEach(c=>cio.observe(c));
+
+/* room 1: lift */
+$('#liftbtn').addEventListener('click',()=>stage.classList.toggle('liftman'));
+
+/* room 2: the till */
+const M=[{n:1,note:'2000: one framed original',k:.001,r:'2000. Found in a box of auction books, framed, hung by the till.'},{n:500,note:'2001: 500 copies printed',k:.32,r:'2001. First run of 500 copies (Bustillos 2011).'},{n:9000,note:'2005: 9,000 sold in one month',k:1.15,r:'2005. 9,000 sold in a month after a Guardian gift feature (Lewis 2017).'}];
+let mi=0;const sc=$('#tillsc'),tn=$('#tillnote'),stack=$('#stack');
+function ring(){
+  mi=(mi+1)%M.length;const m=M[mi],from=M[(mi+M.length-1)%M.length].n,s0=performance.now();
+  tn.textContent=m.note;stack.style.transform=`scaleY(${m.k})`;
+  rcpt.classList.remove('on');rcpt.textContent=m.r;requestAnimationFrame(()=>requestAnimationFrame(()=>rcpt.classList.add('on')));
+  const step=t=>{const q=reduce?1:Math.min(1,(t-s0)/900);sc.textContent=Math.round(from+(m.n-from)*q).toLocaleString('en-GB');if(q<1)requestAnimationFrame(step);};requestAnimationFrame(step);
+}
+$('#ring').addEventListener('click',ring);$('#tillbtn').addEventListener('click',ring);
+
+/* room 4: generator */
+const COLS=[[RED,'Red'],['#1f4e9c','Blue'],['#e46a9b','Pink'],['#1f7a4d','Green'],['#1d1d1f','Black'],['#f2c230','Yellow']];
+$('#gc').insertAdjacentHTML('beforeend',COLS.map(([c,nm],i)=>`<input type="radio" name="gcol" id="gc${i}" value="${c}"${i?'':' checked'}><label for="gc${i}" style="background:${c}"><span class="vh">${nm}</span></label>`).join(''));
+const g1=$('#g1'),g2=$('#g2'),gi=$('#gi'),you=$('#you'),gpv=$('#gpv'),lwall=$('#lwall');
+const wrap=s=>{const out=[];let c='';s.trim().toUpperCase().split(/\s+/).filter(Boolean).forEach(w=>{if(c&&(c+' '+w).length>11){out.push(c);c=w;}else c=c?c+' '+w:w;});if(c)out.push(c);return out;};
+const build=()=>{const lines=wrap(g1.value),bot=g2.value.trim().toUpperCase().split(/\s+/).filter(Boolean);if(bot[0]==='AND'||bot[0]==='&')lines.push('~'+bot.shift());lines.push(...wrap(bot.join(' ')));return {t:(lines.length?lines:['KEEP CALM']).join('|'),bg:(document.querySelector('input[name=gcol]:checked')||{}).value||RED,icon:gi.value};};
+const preview=()=>{const h=poster(build());you.innerHTML=h;gpv.innerHTML=h;};
+const idx=(r,c)=>r*GC+c,SLOTS=[idx(1,2),idx(0,1),idx(2,1),idx(1,0),idx(0,2),idx(2,2),idx(0,0),idx(2,0),idx(1,3),idx(0,3)];
+const orig=SLOTS.map(i=>lwall.children[i].innerHTML);
+let mine=[];try{mine=JSON.parse(localStorage.getItem('kcc-wall')||'[]');if(!Array.isArray(mine))mine=[];}catch(e){mine=[];}
+const save=()=>{try{localStorage.setItem('kcc-wall',JSON.stringify(mine.slice(0,SLOTS.length)));}catch(e){}};
+const paint=fresh=>{SLOTS.forEach((ti,k)=>{const el=lwall.children[ti];el.classList.remove('drop');el.innerHTML=mine[k]?poster(mine[k]):orig[k];});if(fresh){const el=lwall.children[SLOTS[0]];void el.offsetWidth;el.classList.add('drop');}};
+$('#gen').addEventListener('input',preview);
+$('#gen').addEventListener('submit',e=>{e.preventDefault();mine.unshift(build());mine=mine.slice(0,SLOTS.length);save();paint(true);});
+$('#gclr').addEventListener('click',()=>{mine=[];save();paint(false);});
+preview();paint(false);
+
+/* room 4: windows */
+const wins=[...ter.querySelectorAll('.win')],wc=$('#wincount');
+const count=()=>{wc.textContent=`${wins.filter(w=>w.classList.contains('on')).length} of 6 windows`;};
+wins.forEach(w=>w.addEventListener('click',()=>{const on=w.classList.toggle('on');w.setAttribute('aria-pressed',on);count();}));
+$('#allwin').addEventListener('click',()=>{wins.forEach((w,i)=>setTimeout(()=>{w.classList.add('on');w.setAttribute('aria-pressed','true');count();},reduce?0:i*170));});
+})();
+</script>
+</body>
+</html>
